@@ -85,7 +85,7 @@ if not vim.loop.fs_stat(lazypath) then
       else
         require("nvim-treesitter").setup(opts)
         end
-        end,
+    end,
   },
 
   -- LSP Configuration (0.11+ Syntax)
@@ -100,6 +100,7 @@ if not vim.loop.fs_stat(lazypath) then
         "clangd",
         "--background-index",
         "--clang-tidy",
+        "--compile-commands-dir=build", -- Points clangd to your build folder
         "--header-insertion=iwyu",
         "--completion-style=detailed",
         "--fallback-style=llvm",
@@ -123,21 +124,51 @@ if not vim.loop.fs_stat(lazypath) then
     opts = {}
   },
 
-  -- Autocompletion
+  -- Autocompletion (UPDATED with LuaSnip)
   {
     "hrsh7th/nvim-cmp",
     event = "InsertEnter",
-    dependencies = { "hrsh7th/cmp-nvim-lsp" },
+    dependencies = { 
+      "hrsh7th/cmp-nvim-lsp",
+      "L3MON4D3/LuaSnip",             -- Added LuaSnip dependency
+      "saadparwaiz1/cmp_luasnip",     -- Added cmp source for LuaSnip
+    },
     config = function()
     local cmp = require("cmp")
+    local luasnip = require("luasnip")
+
     cmp.setup({
+      snippet = {
+        expand = function(args)
+          luasnip.lsp_expand(args.body)
+        end,
+      },
       mapping = cmp.mapping.preset.insert({
-        ["<Tab>"] = cmp.mapping.select_next_item(),
-                                          ["<S-Tab>"] = cmp.mapping.select_prev_item(),
-                                          ["<CR>"] = cmp.mapping.confirm({ select = true }),
+        ["<Tab>"] = cmp.mapping(function(fallback)
+          if cmp.visible() then
+            cmp.select_next_item()
+          elseif luasnip.expand_or_jumpable() then
+            luasnip.expand_or_jump()
+          else
+            fallback()
+            end
+        end, { "i", "s" }),
+
+        ["<S-Tab>"] = cmp.mapping(function(fallback)
+        if cmp.visible() then
+          cmp.select_prev_item()
+        elseif luasnip.jumpable(-1) then
+          luasnip.jump(-1)
+        else
+          fallback()
+        end
+      end, { "i", "s" }),
+
+        ["<CR>"] = cmp.mapping.confirm({ select = true }),
       }),
       sources = cmp.config.sources({
         { name = "nvim_lsp" },
+        { name = "luasnip" }, -- Enabled LuaSnip source
       }),
     })
     end,
